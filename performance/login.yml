@@ -1,0 +1,19 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 10   # 10 users / second
+  defaults:
+    headers:
+      Content-Type: application/json
+
+scenarios:
+  - name: Login API test
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "test@example.com"
+            password: "123456"
+
+# npx artillery run performance/login.yml

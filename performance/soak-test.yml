@@ -1,0 +1,218 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    # Warm-up phase
+    - duration: 300
+      arrivalRate: 5
+      rampTo: 15
+      name: "Warm-up"
+    
+    # Extended sustained load - 4 hours of continuous traffic
+    # This simulates a full business day of moderate traffic
+    - duration: 14400  # 4 hours
+      arrivalRate: 15
+      name: "Sustained load - Hour 1-4"
+    
+    # Cooldown
+    - duration: 300
+      arrivalRate: 15
+      rampTo: 5
+      name: "Cooldown"
+  
+  defaults:
+    headers:
+      Content-Type: application/json
+  
+  processor: "./processor.js"
+  
+  # Standard timeout
+  timeout: 10
+
+scenarios:
+  - name: "Realistic User Session"
+    weight: 50
+    flow:
+      # User visits homepage
+      - get:
+          url: "/"
+      - think: 3
+      
+      # User browses
+      - get:
+          url: "/api/items"
+          qs:
+            page: 1
+            limit: 20
+      - think: 5
+      
+      # User logs in
+      - post:
+          url: "/api/login"
+          json:
+            email: "{{ $randomEmail() }}"
+            password: "{{ $randomPassword() }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - think: 2
+      
+      # User views profile
+      - get:
+          url: "/api/user/profile"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - think: 4
+      
+      # User browses more items
+      - loop:
+          - get:
+              url: "/api/items"
+              qs:
+                page: "{{ $randomNumber(1, 10) }}"
+          - think: 3
+          - get:
+              url: "/api/items/{{ $randomNumber(1, 100) }}"
+          - think: 5
+        count: 3
+      
+      # User performs an action
+      - post:
+          url: "/api/items"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "Soak test item {{ $randomString(10) }}"
+            description: "Created during soak test"
+      - think: 2
+      
+      # User logs out
+      - post:
+          url: "/api/logout"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "API Consumer - Continuous Polling"
+    weight: 30
+    flow:
+      # Authenticate
+      - post:
+          url: "/api/login"
+          json:
+            email: "api-user@example.com"
+            password: "password123"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      
+      # Continuous polling pattern (simulates real-time updates)
+      - loop:
+          - get:
+              url: "/api/items"
+              headers:
+                Authorization: "Bearer {{ authToken }}"
+              qs:
+                since: "{{ $timestamp() }}"
+          - think: 10  # Poll every 10 seconds
+        count: 360  # For 1 hour of polling
+
+  - name: "Background Jobs Trigger"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "test@example.com"
+            password: "password123"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      
+      # Create items that trigger background processing
+      - post:
+          url: "/api/items"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "Item requiring processing"
+            processInBackground: true
+      - think: 30
+      
+      # Check processing status
+      - get:
+          url: "/api/jobs/status"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "Search and Analytics"
+    weight: 10
+    flow:
+      # Various search queries
+      - get:
+          url: "/api/search"
+          qs:
+            q: "{{ $randomString(5) }}"
+            limit: 20
+      - think: 5
+      
+      # Analytics endpoints
+      - get:
+          url: "/api/analytics/summary"
+      - think: 10
+      
+      # Reports
+      - get:
+          url: "/api/reports/daily"
+
+# Purpose: Soak Testing (Endurance Testing)
+# Tests system stability and reliability over an extended period
+# 
+# What this test reveals:
+# - Memory leaks (gradual memory increase over time)
+# - Resource exhaustion (file handles, database connections)
+# - Log file growth issues
+# - Database performance degradation
+# - Cache effectiveness over time
+# - Connection pool issues
+# - Garbage collection problems
+# - Disk space issues
+#
+# Goals:
+# - Verify system can run continuously without degradation
+# - Identify memory leaks and resource leaks
+# - Test database connection pool stability
+# - Verify log rotation and cleanup
+# - Test cache invalidation and refresh
+# - Ensure no performance degradation over time
+#
+# Success Criteria:
+# - Response times remain consistent throughout test
+# - Memory usage stabilizes (no continuous growth)
+# - Error rate remains consistently low
+# - No resource exhaustion (connections, file handles)
+# - System remains stable for entire duration
+# - Logs don't fill disk space
+#
+# Metrics to monitor:
+# - Response time trends over time (should be flat)
+# - Memory usage over time (should plateau)
+# - CPU usage over time (should be consistent)
+# - Database connection pool usage
+# - Error rate over time
+# - Disk I/O and space
+# - Log file sizes
+#
+# Monitoring recommendations:
+# - Set up system monitoring (CPU, memory, disk)
+# - Monitor application metrics (response times, error rates)
+# - Monitor database performance
+# - Check logs for warnings/errors
+# - Monitor resource usage (connections, file handles)
+#
+# Run command:
+# npx artillery run performance/soak-test.yml --output reports/soak-test-report.json
+# 
+# Note: This test runs for 4+ hours. Consider running overnight or during off-hours.
+# For shorter soak tests, reduce the duration in the sustained load phase.
+#
+# Generate report after completion:
+# npx artillery report reports/soak-test-report.json

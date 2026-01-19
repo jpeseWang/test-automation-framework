@@ -1,0 +1,137 @@
+config:
+  target: "{{ $processEnvironment.ARTILLERY_TARGET_URL || $processEnvironment.BASE_URL || 'http://localhost:3000' }}"
+  phases:
+    # Warm-up phase
+    - duration: 30
+      arrivalRate: 5
+      name: "Warm up"
+    # Ramp up phase
+    - duration: 60
+      arrivalRate: 10
+      rampTo: 50
+      name: "Ramp up load"
+    # Sustained load phase
+    - duration: 120
+      arrivalRate: 50
+      name: "Sustained load"
+    # Spike test
+    - duration: 30
+      arrivalRate: 100
+      name: "Spike test"
+  plugins:
+    expect: {}
+    metrics-by-endpoint: {}
+  processor: "./performance/processor.js"
+  http:
+    timeout: 10
+  ensure:
+    maxErrorRate: 5 # Max 5% error rate
+    p95: 1000 # 95th percentile response time under 1 second
+    p99: 2000 # 99th percentile response time under 2 seconds
+
+scenarios:
+  - name: "Complete User Journey"
+    weight: 70
+    flow:
+      # Visit Homepage
+      - get:
+          url: "/"
+          capture:
+            - json: "$.csrfToken"
+              as: "csrfToken"
+          expect:
+            - statusCode: 200
+            - contentType: text/html
+            - hasHeader: "content-type"
+          
+      # Login
+      - post:
+          url: "/api/auth/login"
+          json:
+            email: "test@example.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+            - json: "$.user.id"
+              as: "userId"
+          expect:
+            - statusCode: 200
+            - contentType: json
+            - hasProperty: "token"
+          
+      # Get User Profile
+      - get:
+          url: "/api/users/me"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+            - contentType: json
+            
+      # Browse Items
+      - get:
+          url: "/api/items?page=1&limit=20"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+            - contentType: json
+            
+      # View Item Details
+      - get:
+          url: "/api/items/{{ $randomNumber(1, 100) }}"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: [200, 404]
+            
+      # Think time
+      - think: 2
+      
+      # Search
+      - get:
+          url: "/api/items/search?q=test&page=1"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: 200
+            
+      # Logout
+      - post:
+          url: "/api/auth/logout"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          expect:
+            - statusCode: [200, 204]
+
+  - name: "Anonymous Browsing"
+    weight: 20
+    flow:
+      - get:
+          url: "/"
+          expect:
+            - statusCode: 200
+            
+      - get:
+          url: "/api/items"
+          expect:
+            - statusCode: 200
+            
+      - think: 1
+      
+      - get:
+          url: "/api/items/{{ $randomNumber(1, 100) }}"
+          expect:
+            - statusCode: [200, 404]
+
+  - name: "Failed Login Attempts"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/auth/login"
+          json:
+            email: "invalid@example.com"
+            password: "wrongpassword"
+          expect:
+            - statusCode: 401

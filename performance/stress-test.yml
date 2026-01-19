@@ -1,0 +1,129 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    # Start with normal load
+    - duration: 60
+      arrivalRate: 10
+      name: "Baseline load"
+    # Gradually increase load beyond normal capacity
+    - duration: 180
+      arrivalRate: 10
+      rampTo: 50
+      name: "Ramp-up to stress"
+    # Push to breaking point
+    - duration: 180
+      arrivalRate: 50
+      rampTo: 100
+      name: "Stress level"
+    # Extreme stress
+    - duration: 120
+      arrivalRate: 100
+      rampTo: 150
+      name: "Extreme stress"
+    # Recovery phase - reduce load
+    - duration: 120
+      arrivalRate: 150
+      rampTo: 10
+      name: "Recovery"
+    # Verify system stability after stress
+    - duration: 60
+      arrivalRate: 10
+      name: "Post-stress verification"
+  
+  defaults:
+    headers:
+      Content-Type: application/json
+  
+  processor: "./processor.js"
+  
+  # Increase timeout for stress conditions
+  timeout: 30
+
+scenarios:
+  - name: "Heavy User Journey"
+    weight: 50
+    flow:
+      - get:
+          url: "/"
+      - think: 1
+      - post:
+          url: "/api/login"
+          json:
+            email: "{{ $randomEmail() }}"
+            password: "{{ $randomPassword() }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - get:
+          url: "/api/user/profile"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - loop:
+          - get:
+              url: "/api/items"
+              qs:
+                page: "{{ $randomNumber(1, 20) }}"
+          - think: 0.5
+        count: 5
+
+  - name: "API Intensive Operations"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "test@example.com"
+            password: "password123"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - loop:
+          - post:
+              url: "/api/items"
+              headers:
+                Authorization: "Bearer {{ authToken }}"
+              json:
+                name: "Stress Test {{ $randomString(10) }}"
+                data: "{{ $randomString(100) }}"
+          - get:
+              url: "/api/items"
+          - think: 0.3
+        count: 10
+
+  - name: "Database Heavy Queries"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/search"
+          qs:
+            q: "{{ $randomString(5) }}"
+            limit: 100
+      - get:
+          url: "/api/analytics"
+      - get:
+          url: "/api/reports/summary"
+
+# Purpose: Stress Testing
+# Pushes system beyond normal capacity to identify breaking points
+# 
+# Goals:
+# - Identify maximum capacity before system degradation
+# - Verify graceful degradation under extreme load
+# - Test system recovery after stress
+# - Identify resource bottlenecks (CPU, memory, database connections)
+#
+# Success Criteria:
+# - System remains responsive (even if slow) under stress
+# - No data corruption or loss
+# - System recovers to normal performance after stress
+# - Error messages are meaningful (not crashes)
+#
+# Metrics to monitor:
+# - Point where response times exceed acceptable thresholds
+# - Error rate progression as load increases
+# - Resource utilization (CPU, memory, database connections)
+# - System recovery time
+#
+# Run command:
+# npx artillery run performance/stress-test.yml --output reports/stress-test-report.json
+# npx artillery report reports/stress-test-report.json

@@ -1,0 +1,96 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    # Warm-up phase
+    - duration: 60
+      arrivalRate: 5
+      name: "Warm-up"
+    # Ramp-up to expected load
+    - duration: 120
+      arrivalRate: 5
+      rampTo: 20
+      name: "Ramp-up"
+    # Sustained load - simulating expected production traffic
+    - duration: 300
+      arrivalRate: 20
+      name: "Sustained load"
+    # Ramp-down
+    - duration: 60
+      arrivalRate: 20
+      rampTo: 5
+      name: "Ramp-down"
+  
+  defaults:
+    headers:
+      Content-Type: application/json
+  
+  processor: "./processor.js"
+
+scenarios:
+  - name: "User Journey - Browse and Login"
+    weight: 60
+    flow:
+      - get:
+          url: "/"
+          capture:
+            - json: "$.csrfToken"
+              as: "csrfToken"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            email: "{{ $randomEmail() }}"
+            password: "{{ $randomPassword() }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - think: 3
+      - get:
+          url: "/api/user/profile"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "API - Read Operations"
+    weight: 30
+    flow:
+      - get:
+          url: "/api/items"
+          qs:
+            page: "{{ $randomNumber(1, 10) }}"
+            limit: 20
+      - think: 1
+      - get:
+          url: "/api/items/{{ $randomNumber(1, 100) }}"
+
+  - name: "API - Write Operations"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "test@example.com"
+            password: "password123"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - post:
+          url: "/api/items"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "Test Item {{ $randomString(10) }}"
+            description: "Load test item"
+      - think: 2
+
+# Purpose: Load Testing
+# Simulates expected production load to verify system can handle normal traffic
+# 
+# Metrics to monitor:
+# - Response time p95 < 500ms
+# - Response time p99 < 1000ms
+# - Error rate < 0.1%
+# - Throughput: ~20 requests/second sustained
+#
+# Run command:
+# npx artillery run performance/load-test.yml --output reports/load-test-report.json
+# npx artillery report reports/load-test-report.json

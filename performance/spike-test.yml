@@ -1,0 +1,149 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    # Normal baseline load
+    - duration: 120
+      arrivalRate: 10
+      name: "Baseline - normal traffic"
+    
+    # SPIKE 1: Sudden massive increase
+    - duration: 60
+      arrivalRate: 200
+      name: "SPIKE 1 - Sudden traffic surge"
+    
+    # Recovery period
+    - duration: 120
+      arrivalRate: 10
+      name: "Recovery period 1"
+    
+    # SPIKE 2: Even larger spike
+    - duration: 60
+      arrivalRate: 300
+      name: "SPIKE 2 - Larger surge"
+    
+    # Recovery period
+    - duration: 120
+      arrivalRate: 10
+      name: "Recovery period 2"
+    
+    # SPIKE 3: Extreme spike
+    - duration: 30
+      arrivalRate: 500
+      name: "SPIKE 3 - Extreme surge"
+    
+    # Final recovery and stability check
+    - duration: 180
+      arrivalRate: 10
+      name: "Final recovery verification"
+  
+  defaults:
+    headers:
+      Content-Type: application/json
+  
+  processor: "./processor.js"
+  
+  # Increase timeout for spike conditions
+  timeout: 30
+
+scenarios:
+  - name: "Homepage Spike"
+    weight: 40
+    flow:
+      - get:
+          url: "/"
+      - think: 1
+      - get:
+          url: "/api/featured"
+      - get:
+          url: "/api/categories"
+
+  - name: "Login Spike"
+    weight: 30
+    flow:
+      - get:
+          url: "/login"
+      - think: 1
+      - post:
+          url: "/api/login"
+          json:
+            email: "{{ $randomEmail() }}"
+            password: "{{ $randomPassword() }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - get:
+          url: "/api/user/profile"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+
+  - name: "API Read Spike"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/items"
+          qs:
+            page: "{{ $randomNumber(1, 10) }}"
+            limit: 50
+      - get:
+          url: "/api/items/{{ $randomNumber(1, 100) }}"
+      - get:
+          url: "/api/search"
+          qs:
+            q: "test"
+
+  - name: "Mixed Operations Spike"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "test@example.com"
+            password: "password123"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - post:
+          url: "/api/items"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+          json:
+            name: "Spike test item"
+      - get:
+          url: "/api/items"
+
+# Purpose: Spike Testing
+# Simulates sudden, dramatic increases in traffic (e.g., viral content, flash sales, DDoS)
+# 
+# Scenarios this simulates:
+# - Product launch or marketing campaign goes viral
+# - Flash sale or limited-time offer
+# - Social media mention driving sudden traffic
+# - News coverage causing traffic spike
+# - Potential DDoS attack patterns
+#
+# Goals:
+# - Verify auto-scaling triggers and responds appropriately
+# - Test rate limiting and throttling mechanisms
+# - Ensure system doesn't crash under sudden load
+# - Verify queue systems handle bursts
+# - Test circuit breakers and fallback mechanisms
+#
+# Success Criteria:
+# - System remains available during spikes (even if degraded)
+# - Auto-scaling activates within acceptable time
+# - Rate limiting protects critical resources
+# - System returns to normal performance after spike
+# - No data loss or corruption
+# - Meaningful error messages for rejected requests
+#
+# Metrics to monitor:
+# - Response time during spike vs baseline
+# - Error rate during spike
+# - Queue depth and processing lag
+# - Auto-scaling response time
+# - Resource utilization spikes
+# - Time to return to normal performance
+#
+# Run command:
+# npx artillery run performance/spike-test.yml --output reports/spike-test-report.json
+# npx artillery report reports/spike-test-report.json
