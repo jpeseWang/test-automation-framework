@@ -7,32 +7,39 @@
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
+
     "test:chromium": "playwright test --project=chromium",
     "test:firefox": "playwright test --project=firefox",
     "test:webkit": "playwright test --project=webkit",
     "test:mobile": "playwright test --project=mobile-chrome --project=mobile-safari",
+    
     "test:api": "playwright test --project=api",
     "test:e2e": "playwright test tests/e2e",
     "test:integration": "playwright test tests/integration",
+    
     "test:smoke": "playwright test --grep @smoke",
     "test:smoke:ci": "playwright test --grep @smoke --project=chromium --project=firefox --project=webkit",
     "test:regression": "playwright test --grep @regression",
     "test:regression:stable": "playwright test --grep @regression --grep-invert @flaky",
+    "test:stable": "playwright test --grep-invert @flaky",
+
     "test:p0": "playwright test --grep @p0",
     "test:p1": "playwright test --grep @p1",
     "test:p2": "playwright test --grep @p2",
     "test:p3": "playwright test --grep @p3",
     "test:critical": "playwright test --grep \"@p0|@critical\"",
-    "test:stable": "playwright test --grep-invert @flaky",
+   
     "test:auth": "playwright test --grep @auth",
     "test:accessibility": "playwright test --project=accessibility",
     "test:visual": "playwright test --grep @visual",
+    
     "test:ci": "playwright test --reporter=list --reporter=json --reporter=html",
     "test:report": "playwright show-report reports/html",
     "test:install": "playwright install --with-deps",
     "test:list": "playwright test --list",
     "test:list:smoke": "playwright test --grep @smoke --list",
     "test:list:regression": "playwright test --grep @regression --list",
+    
     "perf": "artillery run",
     "perf:login": "artillery run performance/login.yml",
     "perf:load": "artillery run performance/load-test.yml --output reports/performance/load-test.json",
@@ -40,12 +47,14 @@
     "perf:spike": "artillery run performance/spike-test.yml --output reports/performance/spike-test.json",
     "perf:soak": "artillery run performance/soak-test.yml --output reports/performance/soak-test.json",
     "perf:report": "artillery run --output reports/performance/report.json",
+    
     "mocha": "mocha --require tsx tests/**/*.mocha.spec.ts",
     "lint": "eslint tests/**/*.ts",
     "format": "prettier --write \"tests/**/*.ts\"",
     "format:check": "prettier --check \"tests/**/*.ts\"",
     "type-check": "tsc --noEmit",
     "pretest": "npm run type-check",
+    
     "clean": "rm -rf test-results reports .auth playwright-report",
     "setup": "npm install && playwright install --with-deps"
   },

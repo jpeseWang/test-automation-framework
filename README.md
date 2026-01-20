@@ -28,7 +28,7 @@ A comprehensive, production-ready test automation framework featuring E2E testin
 ### 1. Clone and Install
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/jpeseWang/test-automation-framework.git
 cd test-automation-framework
 npm run setup
 ```

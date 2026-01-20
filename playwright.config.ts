@@ -18,6 +18,9 @@ export default defineConfig({
   // Test match patterns
   testMatch: '**/*.spec.ts',
 
+  // Exclude mocha tests from playwright
+  testIgnore: '**/*.mocha.spec.ts',
+
   // Fail the build on CI if you accidentally left test.only in the source code
   forbidOnly: !!process.env.CI,
 
